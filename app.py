@@ -142,6 +142,38 @@ def navigate_to(index: int):
 
 
 @autosave_selection
+def navigate_to_lp(lp: int):
+    """
+    Navigate to text by LP (line number, 1-based).
+
+    Args:
+        lp: Line number (1-based, e.g., 1 for first text)
+    """
+    # Convert 1-based LP to 0-based index
+    navigate_to(lp - 1)
+
+
+@autosave_selection
+def navigate_to_id(text_id: str):
+    """
+    Navigate to text by its ID.
+
+    Args:
+        text_id: The ID of the text to navigate to
+    """
+    state = AppState.get()
+
+    # Find the index of the text with this ID
+    for i, row in state.texts.iterrows():
+        if str(row["id"]) == str(text_id):
+            navigate_to(i)
+            return
+
+    # If not found, show error
+    st.error(f"❌ Nie znaleziono tekstu o ID: {text_id}")
+
+
+@autosave_selection
 def save_local() -> bool:
     """
     Save all annotations to local CSV file.
@@ -197,7 +229,7 @@ def save_drive() -> bool:
 # ============================================================================
 
 def render_sidebar():
-    """Render sidebar with appearance settings"""
+    """Render sidebar with appearance settings and navigation"""
     with st.sidebar:
         st.header("⚙️ Ustawienia")
 
@@ -215,32 +247,63 @@ def render_sidebar():
             index=FONT_FAMILIES.index(DEFAULT_FONT_FAMILY)
         )
 
-        # Apply custom CSS - target text content, preserve icons
+        # Apply custom CSS
         st.markdown(f"""
         <style>
-            /* Apply font family broadly but exclude icon elements */
-            body, p, div, span, label, input, textarea, select, 
-            h1, h2, h3, h4, h5, h6,
-            .stMarkdown, .stText, .stAlert, .stButton {{
-                font-family: "{font_family}", sans-serif;
+            * {{
+                font-family: "{font_family}", sans-serif !important;
             }}
-
-            /* Preserve icon fonts - override above rule */
-            button span[data-testid*="Icon"],
-            [class*="material-icons"],
-            svg {{
-                font-family: inherit !important;
-            }}
-
-            /* Font sizes for text content */
             html, body, p, div, span, label, input, textarea, select {{
-                font-size: {font_size};
+                font-size: {font_size} !important;
             }}
             .stMarkdown, .stText, .stAlert {{
-                font-size: {font_size};
+                font-size: {font_size} !important;
+            }}
+            /* Hide broken expander icons */
+            .streamlit-expanderHeader {{
+                font-size: {font_size} !important;
+            }}
+            /* Hide keyboard_arrow text if it appears */
+            summary::-webkit-details-marker {{
+                display: none;
             }}
         </style>
         """, unsafe_allow_html=True)
+
+        # Quick navigation section
+        st.markdown("---")
+        st.header("🔍 Przejdź do tekstu")
+
+        state = AppState.get()
+
+        # Navigation by LP (line number)
+        with st.form("nav_by_lp"):
+            lp_input = st.number_input(
+                "Numer LP (1-based)",
+                min_value=1,
+                max_value=state.total_texts,
+                value=state.current_index + 1,
+                step=1,
+                help="Numer porządkowy tekstu w pliku (od 1)"
+            )
+
+            if st.form_submit_button("Przejdź po LP", use_container_width=True):
+                navigate_to_lp(lp_input)
+
+        # Navigation by ID
+        with st.form("nav_by_id"):
+            id_input = st.text_input(
+                "ID tekstu",
+                placeholder="Wpisz ID...",
+                help="Dokładne ID tekstu (np. '42', 'text_123')"
+            )
+
+            if st.form_submit_button("Przejdź po ID", use_container_width=True):
+                if id_input.strip():
+                    navigate_to_id(id_input.strip())
+                else:
+                    st.warning("⚠️ Wpisz ID tekstu")
+
 
 def render_text_display():
     """Render current text information"""
