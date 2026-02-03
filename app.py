@@ -20,7 +20,7 @@ from config import (
     FONT_FAMILIES, DEFAULT_FONT_FAMILY
 )
 from data_manager import (
-    load_texts, load_categories, AnnotationsManager
+    load_texts, load_categories, load_category_descriptions, AnnotationsManager
 )
 from drive_service import DriveService
 
@@ -63,6 +63,10 @@ class AppState:
     @property
     def categories(self) -> List[str]:
         return st.session_state.categories
+
+    @property
+    def category_descriptions(self) -> Dict[str, str]:
+        return st.session_state.category_descriptions
 
     @property
     def drive(self) -> DriveService:
@@ -250,6 +254,9 @@ def render_sidebar():
         # Apply custom CSS
         st.markdown(f"""
         <style>
+            /* Import Material Icons font */
+            @import url('https://fonts.googleapis.com/icon?family=Material+Icons');
+            
             * {{
                 font-family: "{font_family}", sans-serif !important;
             }}
@@ -259,13 +266,11 @@ def render_sidebar():
             .stMarkdown, .stText, .stAlert {{
                 font-size: {font_size} !important;
             }}
-            /* Hide broken expander icons */
-            .streamlit-expanderHeader {{
-                font-size: {font_size} !important;
-            }}
-            /* Hide keyboard_arrow text if it appears */
-            summary::-webkit-details-marker {{
-                display: none;
+            
+            /* Ensure Material Icons work for Streamlit icons */
+            [data-testid="stIconMaterial"] {{
+                font-family: 'Material Icons' !important;
+                font-size: 24px !important;
             }}
         </style>
         """, unsafe_allow_html=True)
@@ -318,11 +323,46 @@ def render_text_display():
 
 
 def render_category_selector():
-    """Render category multiselect widget"""
+    """Render category multiselect widget with descriptions"""
     state = AppState.get()
     text_id = state.current_text_id
     default_cats = state.annotations.get(text_id, [])
 
+    # Show category descriptions in an expander
+    with st.expander("Opisy kategorii", expanded=False):
+        # Create a nice table with categories and descriptions
+        if any(state.category_descriptions.values()):
+            import pandas as pd
+
+            # Create DataFrame for display
+            df_categories = pd.DataFrame([
+                {
+                    "Kategoria": category,
+                    "Opis": state.category_descriptions.get(category, "Brak opisu")
+                }
+                for category in state.categories
+            ])
+
+            # Display as interactive table
+            st.dataframe(
+                df_categories,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Kategoria": st.column_config.TextColumn(
+                        "Kategoria",
+                        width="medium",
+                    ),
+                    "Opis": st.column_config.TextColumn(
+                        "Opis",
+                        width="large",
+                    )
+                }
+            )
+        else:
+            st.info("ℹ️ Brak opisów kategorii. Dodaj je w pliku categories.json używając formatu słownikowego.")
+
+    # Category multiselect
     st.multiselect(
         "Wybierz kategorie:",
         options=state.categories,
@@ -459,6 +499,7 @@ def initialize_app():
     # Load static data (cached)
     st.session_state.texts = load_texts()
     st.session_state.categories = load_categories()
+    st.session_state.category_descriptions = load_category_descriptions()
 
     # Initialize Google Drive service
     st.session_state.drive = DriveService()
