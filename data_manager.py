@@ -41,10 +41,40 @@ def load_categories() -> List[str]:
     """
     Load categories from JSON file.
 
+    Supports two formats:
+    1. Simple list: ["CAT1", "CAT2"]
+    2. Dict with descriptions: {"CAT1": "Description", "CAT2": "Description"}
+
     Returns: Sorted list of category names
     """
     with open(CATEGORIES_FILE, "r", encoding="utf-8") as f:
-        return sorted(json.load(f))
+        data = json.load(f)
+
+        # If it's a dict, return just the keys (names)
+        if isinstance(data, dict):
+            return sorted(data.keys())
+        # If it's a list, return as-is
+        else:
+            return sorted(data)
+
+
+@st.cache_data
+def load_category_descriptions() -> Dict[str, str]:
+    """
+    Load category descriptions from JSON file.
+
+    Returns: Dictionary mapping category name to description.
+             Empty dict if file contains simple list.
+    """
+    with open(CATEGORIES_FILE, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+        # If it's a dict, return it
+        if isinstance(data, dict):
+            return data
+        # If it's a list, return empty descriptions
+        else:
+            return {cat: "" for cat in data}
 
 
 # ============================================================================
